@@ -1,0 +1,26 @@
+name: s9-verify
+on: push
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Show commits under test
+        run: git log -3 --format='%H %T %s'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          gofmt -l middleware/middleware.go middleware/rewrite_test.go
+          test -z "$(gofmt -l middleware/middleware.go middleware/rewrite_test.go)"
+      - name: go vet
+        run: go vet ./middleware/...
+      - name: New test
+        run: go test -race -count=1 -v ./middleware/ -run 'TestEchoRewriteTwoDigitCaptures'
+      - name: Surrounding suite
+        if: always()
+        run: go test -race -count=1 ./middleware/... && go test -race -count=1 . -run 'Rewrite|Proxy|Router'
